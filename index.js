@@ -3,7 +3,8 @@ import React, { useState } from 'react';
 import { AppRegistry, View, Text, StyleSheet, StatusBar, TouchableOpacity, TextInput, ScrollView, FlatList, Alert, Modal } from 'react-native';
 import { name as appName } from './app.json';
 
-// Paletas de cores para os dois modos
+const API_URL = 'http://192.168.1.218:3000/api';
+
 const lightTheme = {
   background: '#f4f5f7',
   card: '#ffffff',
@@ -44,7 +45,7 @@ const gerarDiasCalendario = () => {
   const diasSemana = ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'];
   const listaDias = [];
   for (let i = 1; i <= 30; i++) {
-    const indexSemana = (i - 1) % 7; 
+    const indexSemana = (i - 1) % 7;
     const numFormatado = i < 10 ? `0${i}` : `${i}`;
     listaDias.push({
       id: `dia-${i}`,
@@ -58,19 +59,20 @@ const gerarDiasCalendario = () => {
 const CALENDAR_DAYS = gerarDiasCalendario();
 
 function AppDeEmergencia() {
-  // ESTADO DO TEMA (Escuro por omissão)
   const [isDarkMode, setIsDarkMode] = useState(true);
   const theme = isDarkMode ? darkTheme : lightTheme;
 
+  // Alterado para começar no Splash (Bloqueado)
   const [currentScreen, setCurrentScreen] = useState('Splash');
-  const [activeTab, setActiveTab] = useState('Home'); 
-  
+  const [activeTab, setActiveTab] = useState('Home');
   const [selectedBike, setSelectedBike] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDayId, setSelectedDayId] = useState('dia-2');
   const [activeStatusTab, setActiveStatusTab] = useState('pendente');
 
-  // Base de Dados de Bicicletas
+  // Dados de utilizador fictícios para simular o Registo
+  const [registeredUser, setRegisteredUser] = useState(null);
+
   const [bikesData, setBikesData] = useState([
     { id: '1', name: 'E-Bike Mindelo Pro', type: 'Elétrica', price: '1.500 CVE/dia', battery: '100% (60km)', icon: '⚡', desc: 'Perfeita para subir o Monte Verde sem erro. Confortável, autónoma e ecológica.' },
     { id: '2', name: 'Mountain Bike Trail', type: 'Montanha', price: '1.200 CVE/dia', battery: 'Manual', icon: '⛰️', desc: 'Ideal para os trilhos de terra batida e aventuras rústicas em São Vicente.' },
@@ -78,13 +80,11 @@ function AppDeEmergencia() {
     { id: '4', name: 'E-Scooter Speed', type: 'Trotinete', price: '900 CVE/dia', battery: '85% (35km)', icon: '🛴', desc: 'Rápida e prática para pequenas deslocações no centro da cidade do Mindelo.' },
   ]);
 
-  // Histórico de Reservas
   const [myReservations, setMyReservations] = useState([
     { id: 'res-1', name: 'E-Bike Mindelo Pro', date: '01 de Junho', price: '1.500 CVE', status: 'ativa', icon: '⚡' },
     { id: 'res-2', name: 'Mountain Bike Trail', date: '04 de Junho', price: '1.200 CVE', status: 'pendente', icon: '⛰️' },
   ]);
 
-  // Estados do Login / Registo
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [nome, setNome] = useState('');
@@ -92,7 +92,6 @@ function AppDeEmergencia() {
   const [confirmPass, setConfirmPass] = useState('');
   const [error, setError] = useState('');
 
-  // Estados do Admin
   const [adminName, setAdminName] = useState('');
   const [adminType, setAdminType] = useState('Elétrica');
   const [adminPrice, setAdminPrice] = useState('');
@@ -100,18 +99,47 @@ function AppDeEmergencia() {
   const [adminIcon, setAdminIcon] = useState('🚲');
   const [adminDesc, setAdminDesc] = useState('');
 
-  // Estados de Edição
   const [isEditModalVisible, setIsEditModalVisible] = useState(false);
   const [bikeBeingEdited, setBikeBeingEdited] = useState(null);
   const [editPrice, setEditPrice] = useState('');
   const [editName, setEditName] = useState('');
 
+  // FUNÇÃO DE LOGIN ADICIONADA/CORRIGIDA
+  const handleLogin = () => {
+    if (!email || !password) {
+      Alert.alert("Erro", "Introduza o e-mail e a palavra-passe.");
+      return;
+    }
+    
+    // Validação simples: aceita a conta criada ou uma credencial padrão (admin@bike.com / 123456)
+    if ((registeredUser && email === registeredUser.email && password === registeredUser.password) || 
+        (email === 'admin@bike.com' && password === '123456')) {
+      setCurrentScreen('MainTabs');
+      setActiveTab('Home');
+    } else {
+      Alert.alert("Erro de Autenticação", "E-mail ou palavra-passe incorretos.");
+    }
+  };
+
   const handleRegister = () => {
-    if (!nome || !email || !password || !confirmPass) { setError('Preenche todos os campos.'); return; }
-    if (password !== confirmPass) { setError('As senhas não coincidem.'); return; }
+    if (!nome || !email || !password || !confirmPass) { 
+      setError('Preenche todos os campos.');
+      return; 
+    }
+    if (password !== confirmPass) { 
+      setError('As senhas não coincidem.'); 
+      return; 
+    }
     setError('');
-    setCurrentScreen('MainTabs');
-    setActiveTab('Home');
+    setRegisteredUser({ nome, email, password });
+    Alert.alert("Sucesso! 🎉", "Conta criada com sucesso! Faça login para continuar.");
+    setCurrentScreen('Login');
+  };
+
+  const handleLogout = () => {
+    setEmail('');
+    setPassword('');
+    setCurrentScreen('Splash');
   };
 
   const openBikeDetails = (bike) => {
@@ -129,7 +157,6 @@ function AppDeEmergencia() {
       status: 'pendente',
       icon: selectedBike.icon
     };
-    
     setMyReservations([newRes, ...myReservations]);
     setActiveStatusTab('pendente');
     
@@ -143,14 +170,12 @@ function AppDeEmergencia() {
     );
   };
 
-  // FUNÇÃO DE ATUALIZAÇÃO REUTILIZÁVEL (ADMIN E CLIENTE)
   const handleUpdateReservationStatus = (resId, newStatus) => {
     setMyReservations(myReservations.map(res => 
       res.id === resId ? { ...res, status: newStatus.toLowerCase() } : res
     ));
   };
 
-  // CANCELAMENTO POR PARTE DO CLIENTE (Com alerta de confirmação)
   const handleClientCancelReservation = (resId) => {
     Alert.alert(
       "Cancelar Reserva ✕",
@@ -159,7 +184,7 @@ function AppDeEmergencia() {
         { text: "Voltar", style: "cancel" },
         { text: "Sim, Cancelar", style: "destructive", onPress: () => {
           handleUpdateReservationStatus(resId, 'cancelado');
-          setActiveStatusTab('cancelado'); // Move o utilizador para a aba de cancelados para ver o feedback
+          setActiveStatusTab('cancelado'); 
           Alert.alert("Cancelada", "A tua reserva foi cancelada com sucesso.");
         }}
       ]
@@ -181,7 +206,6 @@ function AppDeEmergencia() {
       icon: adminIcon,
       desc: adminDesc
     };
-
     setBikesData([novaBike, ...bikesData]);
     setAdminName(''); setAdminPrice(''); setAdminBattery(''); setAdminDesc('');
     Alert.alert("Sucesso!", "Nova bicicleta adicionada.", [{ text: "OK", onPress: () => setActiveTab('Home') }]);
@@ -205,7 +229,6 @@ function AppDeEmergencia() {
   const filteredBikes = bikesData.filter(bike => 
     bike.name.toLowerCase().includes(searchQuery.toLowerCase()) || bike.type.toLowerCase().includes(searchQuery.toLowerCase())
   );
-
   const filteredReservations = myReservations.filter(res => res.status.toLowerCase() === activeStatusTab.toLowerCase());
 
   const getStatusStyle = (status) => {
@@ -241,6 +264,7 @@ function AppDeEmergencia() {
     </View>
   );
 
+  /* --- FLUXOS DE AUTENTICAÇÃO ANTES DAS ABAS PRINCIPAIS --- */
   if (currentScreen === 'Splash') {
     return (
       <View style={[s.container, { backgroundColor: theme.background }]}>
@@ -274,7 +298,9 @@ function AppDeEmergencia() {
         <TextInput style={[s.input, { backgroundColor: theme.card, borderColor: theme.border, color: theme.text }]} placeholder="exemplo@email.com" placeholderTextColor={theme.textMuted} value={email} onChangeText={setEmail} autoCapitalize="none" />
         <Text style={[s.label, { color: theme.textSecondary, marginTop: 16 }]}>PALAVRA-PASSE</Text>
         <TextInput style={[s.input, { backgroundColor: theme.card, borderColor: theme.border, color: theme.text, marginBottom: 32 }]} placeholder="••••••••" placeholderTextColor={theme.textMuted} value={password} onChangeText={setPassword} secureTextEntry />
-        <TouchableOpacity style={[s.btnPrimary, { backgroundColor: theme.primary }]} onPress={() => { setCurrentScreen('MainTabs'); setActiveTab('Home'); }}><Text style={s.btnPrimaryText}>Iniciar Sessão</Text></TouchableOpacity>
+        
+        {/* Aciona a função handleLogin agora */}
+        <TouchableOpacity style={[s.btnPrimary, { backgroundColor: theme.primary }]} onPress={handleLogin}><Text style={s.btnPrimaryText}>Iniciar Sessão</Text></TouchableOpacity>
       </View>
     );
   }
@@ -349,6 +375,7 @@ function AppDeEmergencia() {
     );
   }
 
+  /* --- 5. SE ESTIVER LOGADO (MainTabs) --- */
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={theme.background} />
@@ -366,7 +393,8 @@ function AppDeEmergencia() {
               <TouchableOpacity onPress={() => setIsDarkMode(!isDarkMode)} style={[s.logoutBadge, { backgroundColor: theme.card }]}>
                 <Text style={{ fontSize: 16 }}>{isDarkMode ? "☀️" : "🌙"}</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => setCurrentScreen('Splash')} style={[s.logoutBadge, { backgroundColor: theme.card }]}>
+              {/* Botão de Sair alterado para acionar o handleLogout */}
+              <TouchableOpacity onPress={handleLogout} style={[s.logoutBadge, { backgroundColor: theme.card }]}>
                 <Text style={{ fontSize: 16 }}>⎋</Text>
               </TouchableOpacity>
             </View>
@@ -424,7 +452,7 @@ function AppDeEmergencia() {
         </View>
       )}
 
-      {/* 3. ABA RESERVAS (CLIENTE PODE CANCELAR AQUI) */}
+      {/* 3. ABA RESERVAS */}
       {activeTab === 'Reservations' && (
         <View style={{ flex: 1, paddingTop: 50 }}>
           <View style={{ paddingHorizontal: 20, marginBottom: 16 }}><Text style={[s.homeTitle, { color: theme.text }]}>Minhas Reservas</Text></View>
@@ -454,9 +482,8 @@ function AppDeEmergencia() {
             renderItem={({ item }) => {
               const statusStyle = getStatusStyle(item.status);
               const podeCancelar = item.status === 'pendente' || item.status === 'aprovado';
-
               return (
-                <View style={[s.resCardContainer, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                <View style={[s.sCardContainer, { backgroundColor: theme.card, borderColor: theme.border }]}>
                   <View style={s.resCardMain}>
                     <View style={s.resIconBox}><Text style={{ fontSize: 24 }}>{item.icon}</Text></View>
                     <View style={s.resInfo}>
@@ -468,8 +495,6 @@ function AppDeEmergencia() {
                       <Text style={[s.statusBadgeText, { color: statusStyle.tx }]}>{statusStyle.label}</Text>
                     </View>
                   </View>
-                  
-                  {/* BOTÃO DO CLIENTE ADICIONADO AQUI */}
                   {podeCancelar && (
                     <TouchableOpacity style={[s.clientCancelBtn, { borderTopColor: theme.border }]} onPress={() => handleClientCancelReservation(item.id)}>
                       <Text style={{ color: theme.danger, fontWeight: '600', fontSize: 12 }}>✕ Cancelar Reserva</Text>
@@ -518,15 +543,12 @@ function AppDeEmergencia() {
               <Text style={s.btnPrimaryText}>🚀 Publicar no Catálogo</Text>
             </TouchableOpacity>
 
-            {/* APROVAÇÃO DE RESERVAS */}
             <Text style={[s.sectionTitle, { color: theme.text, marginTop: 28, marginBottom: 12 }]}>📋 Aprovação de Reservas ({myReservations.filter(r => r.status !== 'cancelado' && r.status !== 'concluido').length})</Text>
             {myReservations.map((res) => {
               const currentStatus = getStatusStyle(res.status);
               const resStatusLower = res.status ? res.status.toLowerCase() : 'pendente';
               
-              // Se já estiver cancelada ou concluída, não precisa de poluir o fluxo de aprovação imediata do admin
               if(resStatusLower === 'cancelado' || resStatusLower === 'concluido') return null;
-
               return (
                 <View key={res.id} style={[s.adminResCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
                   <View style={s.row}>
@@ -564,7 +586,6 @@ function AppDeEmergencia() {
               );
             })}
 
-            {/* GESTÃO FROTA */}
             <Text style={[s.sectionTitle, { color: theme.text, marginTop: 24, marginBottom: 10 }]}>Gestão da Frota ({bikesData.length})</Text>
             {bikesData.map((bike) => (
               <View key={bike.id} style={[s.miniRowItem, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -668,7 +689,6 @@ const s = StyleSheet.create({
   tabButton: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20, borderWidth: 1 },
   tabButtonText: { fontSize: 13, fontWeight: '600' },
   
-  // CONTAINER EXPANDIDO PARA ADMITIR O BOTÃO DO CLIENTE
   sCardContainer: { borderRadius: 16, borderWidth: 1, marginBottom: 12, overflow: 'hidden' },
   resCardMain: { flexDirection: 'row', padding: 14, alignItems: 'center' },
   resIconBox: { width: 48, height: 48, borderRadius: 12, backgroundColor: '#1c1c3d', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
